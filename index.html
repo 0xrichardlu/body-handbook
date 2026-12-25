@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>身体手册 · 从头到脚的身体参考</title>
+<link rel="stylesheet" href="style.css">
+<meta name="description" content="从头到脚的身体参考手册：3D 解剖、训练计划、饮食和常见不舒服">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/"><span class="logo" aria-hidden="true"></span>身体手册</a>
+  <nav id="nav" aria-label="主菜单">
+    <a class="nv-1" href="#/today">今天</a>
+    <div class="nv"><button type="button" aria-expanded="false">训练</button><div class="nv-m"><a href="#/train">今天练</a><a href="#/train/plan">我的计划</a><a href="#/train/moves">动作大全</a></div></div>
+    <div class="nv"><button type="button" aria-expanded="false">饮食</button><div class="nv-m"><a href="#/food">今天吃</a><a href="#/food/menu">一周菜单</a><a href="#/food/goal">热量与目标</a><a href="#/food/ref">查表与问答</a></div></div>
+    <div class="nv"><button type="button" aria-expanded="false">身体</button><div class="nv-m"><a href="#/body">身体地图</a><a href="#/symptoms">哪里不舒服</a><a href="#/labs">化验</a><a href="#/checks">检查</a></div></div>
+    <div class="nv"><button type="button" aria-expanded="false">更多</button><div class="nv-m"><a href="#/principles">原理</a><a href="#/data">资料与备份</a></div></div>
+  </nav>
+  <div class="top-actions">
+    <button id="search" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）"><i aria-hidden="true">⌕</i><span>搜动作、食物、不舒服</span><kbd>/</kbd></button>
+    <button id="theme" title="切换深色/浅色" aria-label="切换主题">◐</button>
+  </div>
+</header>
+<main id="app"></main>
+<footer class="foot">填的内容只保存在本机浏览器（localStorage） · 参考范围来自常见成人指南，不能替代医生的诊断；出现红旗症状请立即就医<br>3D 解剖模型：<a href="https://www.z-anatomy.com/" target="_blank" rel="noopener">Z-Anatomy</a>（Lluís Vinent、Gauthier Kervyn，<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>，已简化、调整体型并加骨架绑定），基于 <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a>（已简化并加骨架绑定）；女性体表与体形差异来自 <a href="https://github.com/makehumancommunity/makehuman" target="_blank" rel="noopener">MakeHuman</a>（CC0）<br>肌肉力学参数：OpenSim（Rajagopal 2016、Lai 2017、Uhlrich 2022）、<a href="https://github.com/MyoHub/myo_sim" target="_blank" rel="noopener">MyoHub myo_sim</a>（Apache 2.0）、Christophy 2012<br>部分徒手动作的难度顺序参考 Paul Wade《囚徒健身》，训练和饮食的部分框架参考 B 站 UP 主「好人松松」的健身表格，文字都是自己写的</footer>
+<script>
+/* 某个脚本没加载成功时（磁盘忙、网盘同步中），等页面载完后按原顺序从失败的那个开始补载，最多 2 轮 */
+(() => {
+  const bad = new Set();
+  addEventListener("error", e => { if (e.target.tagName === "SCRIPT" && e.target.hasAttribute("src")) bad.add(e.target.getAttribute("src").split("?")[0]); }, true);
+  const load = src => new Promise(r => { const x = document.createElement("script"); x.src = src; x.async = false; x.onload = () => r(true); x.onerror = () => r(false); document.body.append(x); });
+  const DEP = [["data-food.js", ["fit-core.js", "pages-fit.js"]], ["fit-core.js", ["pages-fit.js"]], ["data-fit.js", ["pages-fit.js"]], ["data-moves.js", ["pages-fit.js"]]];      // 前者补载后，后者要跟着重跑一遍
+  window.HT_BOOT = { bad, state: "loading" };
+  addEventListener("DOMContentLoaded", async () => {
+    for (let k = 1; bad.size && k <= 2; k++) { window.HT_BOOT.state = "retry"; await new Promise(r => setTimeout(r, 300 * k)); for (const [x, d] of DEP) if (bad.has(x)) d.forEach(y => { bad.delete(y); bad.add(y); }); for (const src of [...bad]) if (await load(src + "?retry=" + k)) bad.delete(src); }
+    const redo = window.HT_BOOT.state === "retry"; window.HT_BOOT.state = bad.size ? "failed" : "ok"; if (redo) dispatchEvent(new Event("htboot"));
+  });
+})();
+</script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/RoomEnvironment.js"></script>
+<script src="body-mech.js"></script>
+<script src="body-physics.js"></script>
+<script src="body-skin.js"></script>
+<script src="body-tips.js"></script>
+<script>window.HTLITE = {"hide":["lib","cc","habits","trend","exp"],"cc":["cc_s8","cc_s4","cc_s9","cc_p2","cc_p6","cc_u2","cc_u4","cc_u3","cc_u1","cc_h4","cc_h3"]}; window.CC = { need: {"cc_p2":[1.32,1.1,"手肘","手肘"],"kneepushup":[0.83,0.97,"手肘","手肘"],"pushup":[0.83,1.02,"手肘","手肘"],"cc_p6":[0.87,0.89,"手肘","手肘"],"cc_s4":[0.41,0.55,"腰背","腰背"],"squat":[0.45,0.61,"膝","腰背"],"cc_s8":[1.18,1.18,"髋","髋"],"cc_s9":[1.73,1.67,"髋","髋"],"cc_u1":[0.78,0.86,"肩","肩"],"cc_u2":[0.54,0.68,"肩","肩"],"cc_u3":[1.14,0.87,"肩","肩"],"cc_u4":[0.96,1.23,"肩","肩"],"pronepullup":[0.91,1.75,"手肘","肩"],"legraise":[0.47,0.65,"腰背","腰背"],"hangraise":[0.69,0.74,"髋","髋"],"bridge":[0.38,0.56,"腰背","腰背"],"cc_h3":[1.25,1.16,"肩","肩"],"cc_h4":[1.19,1.16,"肩","手肘"]}, step: {} };</script>
+<script src="body-cc.js"></script>
+<script src="body-gym.js"></script>
+<script src="body3d.js"></script>
+<script src="viz.js"></script>
+<script src="data-core.js"></script>
+<script src="data-body.js"></script>
+<script src="app.js"></script>
+<script src="pages.js"></script>
+<script src="data-fit.js"></script>
+<script src="data-food.js"></script>
+<script src="fit-core.js"></script>
+<script src="data-moves.js"></script>
+<script src="data-pain.js"></script>
+<script src="pages-fit.js"></script>
+<script src="search.js"></script>
+<script>
+if ("serviceWorker" in navigator && isSecureContext && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(async () => {
+  if (!navigator.serviceWorker.controller) await new Promise(r => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }));
+  const got = () => [...new Set(performance.getEntriesByType("resource").map(e => e.name).filter(u => /body-anatomy[^/]*\.js/.test(u)))];
+  setTimeout(() => got().forEach(u => fetch(u).catch(() => {})), 4000);      // 第一次打开时，模型可能赶在缓存就绪前就下载了，这里补存一次（内容没变，不会重新下载）
+}).catch(() => {}));
+</script>
+</body>
+</html>

@@ -27,9 +27,9 @@
 
   /* ---------- 搜索 ---------- */
   const ALIAS = {      // 平时的叫法 → 动作
-    benchpress: "卧推 平板卧推 杠铃卧推 推胸 胸", inclinepress: "上斜推胸 上胸", floorpress: "哑铃卧推 地板推胸", backsquat: "深蹲 杠铃蹲 后蹲 腿", squat: "徒手深蹲 自重深蹲 下蹲", goblet: "哑铃深蹲 深蹲", legpress: "倒蹬 腿推", hinge: "罗马尼亚硬拉 RDL 直腿硬拉", deadlift: "硬拉", latpulldown: "下拉 背阔肌 背", seatedrow: "划船 坐姿划船 背", row: "哑铃划船 单臂划船", bbrow: "杠铃划船", pullup: "引体向上 反手引体", pronepullup: "引体向上 正手引体", press: "推肩 肩推 哑铃推举 肩", raise: "哑铃侧平举 中束 肩", frontraise: "前束", reversefly: "后束 反向飞鸟", curl: "二头弯举 哑铃弯举 手臂", bbcurl: "杠铃弯举 二头", pushdown: "三头下压 三头 手臂", legcurl: "腿弯举 腘绳肌 大腿后侧", legext: "腿屈伸 股四头", hipthrust: "臀推 臀冲", calf: "小腿", pushup: "伏地挺身", plank: "核心", dips: "臂屈伸", cablefly: "夹胸 飞鸟", revcrunch: "卷腹 腹肌", crunch: "腹肌", hangraise: "悬垂举腿 腹肌"
+    benchpress: "卧推 平板卧推 杠铃卧推 推胸 胸", inclinepress: "上斜推胸 上胸", floorpress: "哑铃卧推 地板推胸", backsquat: "深蹲 杠铃蹲 后蹲 腿", squat: "徒手深蹲 自重深蹲 下蹲", goblet: "哑铃深蹲 深蹲", legpress: "倒蹬 腿推", hinge: "罗马尼亚硬拉 RDL 直腿硬拉", deadlift: "硬拉", latpulldown: "下拉 背阔肌 背", seatedrow: "划船 坐姿划船 背", row: "哑铃划船 单臂划船", bbrow: "杠铃划船", pullup: "引体向上 反手引体", pronepullup: "引体向上 正手引体", press: "推肩 肩推 哑铃推举 肩", raise: "哑铃侧平举 中束 肩", frontraise: "前束", reversefly: "后束 反向飞鸟", curl: "二头弯举 哑铃弯举 手臂", bbcurl: "杠铃弯举 二头", pushdown: "三头下压 三头 手臂", legcurl: "腿弯举 腘绳肌 大腿后侧", legext: "腿屈伸 股四头", hipthrust: "臀推 臀冲", calf: "小腿", pushup: "伏地挺身", plank: "核心", facepull: "面拉 后束 圆肩", cableraise: "绳索侧平举 中束 肩", splitsquat: "保加利亚 单腿蹲 腿", seatedcalf: "提踵机 小腿", chestpress: "推胸机 坐姿推胸 胸", hacksquat: "哈克 哈克机 腿", st_chest: "拉伸 胸肌拉伸 圆肩", st_rear: "拉伸 肩膀拉伸", st_lat: "拉伸 背部拉伸", st_ham: "拉伸 腘绳肌 大腿后侧拉伸", st_quad: "拉伸 股四头 大腿前侧拉伸", st_calf: "拉伸 小腿拉伸", dips: "臂屈伸", cablefly: "夹胸 飞鸟", revcrunch: "卷腹 腹肌", crunch: "腹肌", hangraise: "悬垂举腿 腹肌"
   };
-  const PAGES = () => [["今天的参考", "#/today", "睡眠 步数 喝水 咖啡 目标"], ["今天练什么", "#/train", "训练 健身 跟着练"], ["我的训练计划", "#/train/plan", "分化 四练"], ["动作大全", "#/train/moves", "动作 3D 演示 最大力量 1RM"], ["训练进度", "#/train/log", ""], ["六艺十式", "#/cc", "囚徒健身 徒手"], ["今天吃什么", "#/food", "饮食 热量"], ["一周菜单", "#/food/menu", "食谱 买菜 购物清单"], ["热量与目标", "#/food/goal", "卡路里 减脂 增肌 蛋白质 TDEE 基础代谢"], ["主食换算和问答", "#/food/ref", "GI 碳水 有氧消耗"], ["身体地图", "#/body", "3D 解剖 器官"], ["哪里不舒服", "#/symptoms", "症状 疼 痛"], ["化验单怎么看", "#/labs", "血脂 血糖 体检 尿酸 指标"], ["检查与筛查", "#/checks", "体检"], ["习惯", "#/habits", ""], ["原理", "#/principles", "第一性原理"], ["知识库", "#/lib", "文章"], ["趋势", "#/trend", "图表"], ["N=1 实验", "#/exp", ""], ["资料、备份", "#/data", "导出 导入 出生年份 性别"]].filter(p => p[1] !== "#/lib" || window.LIB);
+  const PAGES = () => [["首页", "#/", "今天"], ["今天练什么", "#/train", "训练 健身 跟着练"], ["我的训练计划", "#/train/plan", "分化 四练"], ["动作大全", "#/train/moves", "动作 3D 演示 最大力量 1RM"], ["训练进度", "#/train/log", ""], ["六艺十式", "#/cc", "囚徒健身 徒手"], ["今天吃什么", "#/food", "饮食 热量"], ["一周菜单", "#/food/menu", "食谱 买菜 购物清单"], ["热量与目标", "#/food/goal", "卡路里 减脂 增肌 蛋白质 TDEE 基础代谢"], ["主食换算和问答", "#/food/ref", "GI 碳水 有氧消耗"], ["身体地图", "#/body", "3D 解剖 器官"], ["哪里不舒服", "#/symptoms", "症状 疼 痛"], ["化验单怎么看", "#/labs", "血脂 血糖 体检 尿酸 指标"], ["检查与筛查", "#/checks", "体检"], ["习惯", "#/habits", ""], ["原理", "#/principles", "第一性原理"], ["知识库", "#/lib", "文章"], ["趋势", "#/trend", "图表"], ["N=1 实验", "#/exp", ""], ["资料、备份", "#/data", "导出 导入 出生年份 性别"]].filter(p => p[1] !== "#/lib" || window.LIB);
   let IDX = null;
   function build() {
     const mine = window.HTFIT?.moves?.() || [], L = [], add = (g, n, href, alias = "", sub = "") => L.push({ g, n, href, a: (g === "食物" ? alias : alias + " " + sub).toLowerCase(), l: n.toLowerCase(), sub });
@@ -39,6 +39,7 @@
     (window.PAINS || []).forEach(p => add("哪里不舒服", p.n, "#/symptoms/" + p.id, p.kw, p.lead));
     Object.values(window.FITCORE?.F || {}).forEach(f => add("食物", f.n, "#/food/ref?q=" + encodeURIComponent(f.n), f.cat, `每 100 g：${Math.round(f.kcal)} 大卡，蛋白质 ${Math.round(f.p)} g，碳水 ${Math.round(f.c)} g，脂肪 ${Math.round(f.f)} g`));
     window.REGIONS.forEach(r => add("身体部位", r.name, "#/r/" + r.id, r.kw.join(" "), r.lead));
+    window.REGIONS.forEach(r => { const d = window.DEEP?.[r.id], u = "#/r/" + r.id + "#"; if (!d) return; d.do.forEach((x, i) => add("做法和问答", x[0], u + "d" + i, r.name, r.name + "：" + x[2])); d.qa.forEach((x, i) => add("做法和问答", x[0], u + "q" + i, r.name, x[1])); d.myth.forEach((x, i) => add("做法和问答", "误区：" + x[0], u + "m" + i, r.name, x[1])); });
     window.CHECKS.forEach(c => add("检查", c.n, "#/checks", "检查 体检"));
     PAGES().filter(p => !window.HTLITE?.hide.includes(p[1].slice(2))).forEach(([n, h, k]) => add("页面", n, h, k));
     (window.LIB || []).forEach(i => add("知识库", i.t, "#/lib/" + i.id, i.tags.join(" "), i.sum));
@@ -47,7 +48,7 @@
   const score = (x, q) => x.l === q ? 100 : x.a.split(/[\s、，]+/).includes(q) ? (x.l.includes(q) || x.g === "动作" ? 95 : 82) : x.l.startsWith(q) ? 90 - Math.min(9, x.l.length - q.length) : x.l.includes(q) ? 80 - Math.min(9, x.l.length - q.length) : x.a.includes(q) ? 40 : 0;
   function find(text) {
     IDX = IDX || build(); const ws = text.toLowerCase().trim().split(/\s+/).filter(Boolean); if (!ws.length) return [];
-    const bonus = { 动作: 6, 哪里不舒服: 5, 食物: 4, 页面: 3, 身体部位: 2, 检查: 1, 知识库: 0 }, by = {};
+    const bonus = { 动作: 6, 哪里不舒服: 5, 食物: 4, 页面: 3, 身体部位: 2, 做法和问答: 1.5, 检查: 1, 知识库: 0 }, by = {};
     let hits = IDX.map(x => ({ x, s: ws.reduce((m, w) => { const v = score(x, w); return v && m ? m + v : 0; }, 1) })).filter(h => h.s > 1);
     if (!hits.length && text.length > 2 && /[疼痛酸麻]/.test(text)) { const t = text.replace(/[疼痛酸麻胀紧不舒服有点很的我\s]/g, ""); if (t) hits = IDX.filter(x => x.g === "哪里不舒服").map(x => ({ x, s: score(x, t) + 1 })).filter(h => h.s > 1); }
     hits.sort((a, b) => b.s + bonus[b.x.g] + (b.x.k || 0) - a.s - bonus[a.x.g] - (a.x.k || 0)).forEach(h => (by[h.x.g] = by[h.x.g] || []).push(h.x));

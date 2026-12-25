@@ -9,15 +9,15 @@
 
   /* ---------- 懒加载 body-anatomy.js（gzip + base64） ---------- */
   // 男 body-anatomy.js / 女 body-anatomy-f.js，两份都设置 window.ANATOMY_META / ANATOMY_GZ，所以一次只加载一份，取到后立刻收进缓存
-  const FILES = { m: "body-anatomy.js", f: "body-anatomy-f.js", m2: "body-anatomy-m2.js" }, cache = {};
+  const FILES = { m: "body-anatomy.js", f: "body-anatomy-f.js", m2: "body-anatomy-m2.js" }, cache = {}; for (const k of ["m", "f", "m2"]) FILES[k + "-vn"] = FILES[k].replace(".js", "-vn.js");      // -vn：血管和神经，切到那个模式才下载
   let chain = Promise.resolve(), onStage = null;
   function loadData(sex) {
     if (cache[sex]) return cache[sex];
     cache[sex] = chain = chain.catch(() => { }).then(() => new Promise((res, rej) => {
       const go = async () => {
         try {
-          const meta = window.ANATOMY_META, gz = window.ANATOMY_GZ; window.ANATOMY_GZ = null;
-          onStage?.("正在解压解剖数据…"); await new Promise(r => setTimeout(r, 30));
+          const vn = sex.endsWith("-vn"), meta = vn ? window.ANATOMY_VN_META : window.ANATOMY_META, gz = vn ? window.ANATOMY_VN_GZ : window.ANATOMY_GZ; window[vn ? "ANATOMY_VN_GZ" : "ANATOMY_GZ"] = null;
+          if (!vn) onStage?.("正在解压解剖数据…"); await new Promise(r => setTimeout(r, 30));
           const bin = Uint8Array.from(atob(gz), c => c.charCodeAt(0));
           const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
           res({ meta, buf });
@@ -28,6 +28,25 @@
       document.head.appendChild(s);
     }));
     return cache[sex];
+  }
+  /* 还原 tools/anatomy_pack.py 的存法：按分量拆开、存差值、高低字节分开 */
+  function unpack(buf, info) {
+    const B = new Uint8Array(buf), { nv, ni } = info, nt = ni / 3; let o = info.at;
+    const plane = n => { const a = o, b = a + n, c = b + n; o = c + n; return i => { const u = B[a + i] | B[b + i] << 8 | B[c + i] << 16; return u & 1 ? -(u + 1) / 2 : u / 2; }; };
+    const pos = new Float32Array(nv * 3); for (let k = 0; k < 3; k++) { const d = plane(nv), add = k === 1 ? 0.85 : 0; let v = 0; for (let i = 0; i < nv; i++) { v += d(i); pos[i * 3 + k] = v / 32767 * 0.9 + add; } }
+    const dA = plane(nt), dB = plane(nt), dC = plane(nt), idx = new Uint32Array(ni), pid = new Uint16Array(nv); let a = 0, j = 0, base = 0;
+    for (const [k, pnv, pni] of info.parts) { for (const e = j + pni / 3; j < e; j++) { a += dA(j); idx[j * 3] = a + base; idx[j * 3 + 1] = a + dB(j) + base; idx[j * 3 + 2] = a + dC(j) + base; } pid.fill(k, base, base + pnv); base += pnv; }
+    const four = () => { const q = new Uint8Array(nv * 4); for (let c = 0; c < 4; c++, o += nv) for (let i = 0; i < nv; i++) q[i * 4 + c] = B[o + i]; return q; }, si = four(), sw = four();
+    const ao = B.slice(o, o += nv), tend = B.slice(o, o += nv), fib = new Int8Array(nv * 3); base = 0;
+    for (const [, pnv] of info.parts) { const x = B[o] << 24 >> 24, y = B[o + 1] << 24 >> 24, z = B[o + 2] << 24 >> 24; o += 3; for (let i = base; i < base + pnv; i++) { fib[i * 3] = x; fib[i * 3 + 1] = y; fib[i * 3 + 2] = z; } base += pnv; }
+    return { pos, idx, pid, si, sw, ao, tend, fib };
+  }
+  /* 力学只认 clav：把画面用的锁骨 / 肩胛骨权重合回 clav，按权重从大到小排 */
+  function mergeClav(si, sw, BI) {
+    const to = { [BI.claL]: BI.clavL, [BI.scapL]: BI.clavL, [BI.claR]: BI.clavR, [BI.scapR]: BI.clavR, [BI.sccL]: BI.chest, [BI.sccR]: BI.chest, [BI.scsL]: BI.spine2, [BI.scsR]: BI.spine2 }, a = si.slice(), w = sw.slice();
+    for (let v = 0; v < a.length; v += 4) { let hit = false; for (let k = 0; k < 4; k++) if (w[v + k] && to[a[v + k]] != null) { a[v + k] = to[a[v + k]]; hit = true; } if (!hit) continue;
+      const L = []; for (let k = 0; k < 4; k++) if (w[v + k]) { const e = L.find(q => q[0] === a[v + k]); if (e) e[1] += w[v + k]; else L.push([a[v + k], w[v + k]]); } L.sort((p, q) => q[1] - p[1]); for (let k = 0; k < 4; k++) { a[v + k] = L[k]?.[0] || 0; w[v + k] = L[k]?.[1] || 0; } }
+    return [a, w];
   }
   const SEX_KEY = "ht:b3sex", SKIN_KEY = "ht:b3skin2";      // 男性默认用 MakeHuman 体表（body-anatomy-m2.js），SKIN_KEY = "old" 时用旧皮肤；两份的肌肉骨骼器官相同
   const wantBody = sex => { let n = null; try { n = localStorage.getItem(SKIN_KEY); } catch { } return sex === "m" && n !== "old" ? "m2" : sex; };
@@ -437,7 +456,7 @@
     else if (/^(lunge|sidelunge|sumosquat|hinge|deadlift|sldl|triext|kneepushup|floorpress|pullover)$/.test(a.id)) warp(a, TEMPO.DOWN);
   }
   if (window.BODY_CC) for (const a of window.BODY_CC({ seq, rep, NEUTRAL, PRONE, SUPINE })) { if (LT && !LT.cc.includes(a.id)) continue; a.c = LT ? (/^cc_s/.test(a.id) ? "legs" : "arms") : "cc"; a.act = a.act || {}; if (a.tempo) warp(a, TEMPO[a.tempo]); ACTIONS.push(a); }
-  if (window.BODY_GYM) for (const a of window.BODY_GYM({ seq, rep, NEUTRAL, PRONE, SUPINE, FEET })) { a.c = "gym"; a.act = a.act || {}; if (a.tempo) warp(a, TEMPO[a.tempo]); ACTIONS.push(a); }
+  if (window.BODY_GYM) for (const a of window.BODY_GYM({ seq, rep, NEUTRAL, PRONE, SUPINE, FEET })) { a.c = a.c || "gym"; a.act = a.act || {}; if (a.tempo) warp(a, TEMPO[a.tempo]); ACTIONS.push(a); }
   const ACTION = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
   const ease = x => x * x * (3 - 2 * x);
   function sample(arr, t, smooth) {
@@ -550,28 +569,19 @@
 
     const meshes = {}, hashf = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const partRange = {};
-    for (const [L, info] of Object.entries(M.layers)) {
+    const addLayer = (L, info, buf) => {
       { let o = 0; for (const [k, pnv] of info.parts) { partRange[k] = [L, o, pnv]; o += pnv; } }
-      const nv = info.nv, q = new Int16Array(buf, info.pos, nv * 3), pos = new Float32Array(nv * 3);
-      for (let i = 0; i < q.length; i += 3) { pos[i] = q[i] / 32767 * 0.9; pos[i + 1] = q[i + 1] / 32767 * 0.9 + 0.85; pos[i + 2] = q[i + 2] / 32767 * 0.9; }
-      // 索引：每个部件单独存（≤65535 顶点用 16 位），这里拼回全局索引
-      const idx = new Uint32Array(info.ni); let c16 = info.i16 / 2, c32 = info.i32 / 4, o = 0, base = 0;
-      const u16 = new Uint16Array(buf, 0, Math.floor(buf.byteLength / 2)), u32 = new Uint32Array(buf, 0, Math.floor(buf.byteLength / 4));
-      for (const [, pnv, pni, wide] of info.parts) {
-        if (wide) { for (let k = 0; k < pni; k++) idx[o++] = u32[c32++] + base; }
-        else { for (let k = 0; k < pni; k++) idx[o++] = u16[c16++] + base; }
-        base += pnv;
-      }
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.BufferAttribute(pos, 3));
-      g.setIndex(new T.BufferAttribute(idx, 1));
-      g.setAttribute("skinIndex", new T.BufferAttribute(new Uint8Array(buf, info.si, nv * 4), 4));
-      g.setAttribute("skinWeight", new T.BufferAttribute(new Uint8Array(buf, info.sw, nv * 4), 4, true));
-      const pid = new Uint16Array(buf, info.pid, nv); g.userData.pid = pid;
+      const nv = info.nv, A = unpack(buf, info), pid = A.pid;
+      const g = new T.BufferGeometry(); g.userData.pid = pid;
+      g.setAttribute("position", new T.BufferAttribute(A.pos, 3));
+      g.setIndex(new T.BufferAttribute(A.idx, 1));
+      g.setAttribute("skinIndex", new T.BufferAttribute(A.si, 4));
+      g.setAttribute("skinWeight", new T.BufferAttribute(A.sw, 4, true));
+      if (L === "muscle" || L === "skin") [g.userData.si0, g.userData.sw0] = mergeClav(A.si, A.sw, BI);
       g.setAttribute("pidA", new T.BufferAttribute(pid, 1));
-      g.setAttribute("aoA", new T.BufferAttribute(new Uint8Array(buf, info.ao, nv), 1, true));
-      g.setAttribute("tendA", new T.BufferAttribute(new Uint8Array(buf, info.tend, nv), 1, true));
-      g.setAttribute("fibA", new T.BufferAttribute(new Int8Array(buf, info.fib, nv * 3), 3, true));
+      g.setAttribute("aoA", new T.BufferAttribute(A.ao, 1, true));
+      g.setAttribute("tendA", new T.BufferAttribute(A.tend, 1, true));
+      g.setAttribute("fibA", new T.BufferAttribute(A.fib, 3, true));
       const mg = new Float32Array(nv), rg = new Float32Array(nv), col = new Float32Array(nv * 3), cc = new T.Color();
       for (let i = 0; i < nv; i++) {
         const p = M.parts[pid[i]];
@@ -594,7 +604,8 @@
       const m = new T.SkinnedMesh(g, mat); m.bind(skeleton, new T.Matrix4()); m.frustumCulled = false; m.userData.layer = L;
       if (L === "skin") m.renderOrder = 5;
       rig.add(m); meshes[L] = m;
-    }
+    };
+    for (const [L, info] of Object.entries(M.layers)) addLayer(L, info, buf);
     // 眼球：从器官层拆出来，肌肉和皮肤模式也显示；按朝前的方向画出虹膜和瞳孔
     {
       const og = meshes.organ.geometry, pid = og.userData.pid, P = og.attributes.position.array, col = og.attributes.color.array, real = og.userData.real;
@@ -714,7 +725,7 @@
     }
     const sk = meshes.skin.geometry, nS = Math.min(2500, sk.attributes.position.count), samp = [];
     for (let i = 0; i < nS; i++) samp.push(Math.floor(hashf(i + 0.5) * sk.attributes.position.count));
-    S = { gymMat, renderer, scene, camera, controls, meshes, shell, skeleton, bones, BI, axes, M, dots, partRegion, RIDX, rig, props, pickMat, pickRT, ground, ring,
+    S = { addLayer, gymMat, renderer, scene, camera, controls, meshes, shell, skeleton, bones, BI, axes, M, dots, partRegion, RIDX, rig, props, pickMat, pickRT, ground, ring,
       partRange, phys, flexAx, GI: Object.fromEntries(M.groups.map((g, i) => [g[0], i])), samp, mouse: new T.Vector2(), bindRoot: bones[0].position.clone(),
       shadow: { rt: shRT, rt2: shRT2, cam: shCam, depth: shDepth, blur: blurMat, quadScene, quadCam }, ema: 16, maxPR: Math.min(2, devicePixelRatio || 1), onscreen: true,
       action: "idle", playing: true, speed: 1, phase: 0, mode: "health", host: null, cat: "daily", sex };
@@ -836,7 +847,7 @@
   }
   const boneM = [];
   function skinSamples(fn) {      // fn(x, y, z) 每个采样点的蒙皮后世界坐标
-    const g = S.meshes.skin.geometry, P = g.attributes.position.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, inv = S.skeleton.boneInverses;
+    const g = S.meshes.skin.geometry, P = g.attributes.position.array, si = g.userData.si0, sw = g.userData.sw0, inv = S.skeleton.boneInverses;
     S.bones.forEach((b, i) => { (boneM[i] || (boneM[i] = new T.Matrix4())).multiplyMatrices(b.matrixWorld, inv[i]); });
     for (const v of S.samp) {
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; let X = 0, Y = 0, Z = 0;
@@ -894,10 +905,10 @@
      a.env.at = { handL: { s: 支撑面, x, y, z, dz, dir: 手指朝向, on: [从, 到], path: 位移关键帧 }, footL: { s, flat } }：末端锁定在支撑面上，四肢由反向运动学求出；
      a.env.rest = { 骨骼正则: 支撑面 }：躯干、头、脚跟这些自然贴着支撑面的部位，只算接触力；
      a.env.bal = "x" / "z" / "xz"：按重心和零力矩点自动移动骨盆，让重心落在支撑点上方。 */
-  const tiltN = d => [0, Math.sin(d * D2R), Math.cos(d * D2R)], SURF = { "wall+": [0, 0, -1], "wall-": [0, 0, 1], plate: [0, 0, -1], inc35: tiltN(55), pad50: tiltN(40), back20: tiltN(20), back30: tiltN(30) }, limbOf = b => CHAIN[(/^hand/.test(b) ? "arm" : "leg") + b.slice(-1)], limbRx = b => new RegExp(/^hand/.test(b) ? "^(hand|radius|th\\d|fi\\d|fm\\d|fr\\d|fl\\d)" + b.slice(-1) + "$" : "^(foot|toes)" + b.slice(-1) + "$");
+  const tiltN = d => [0, Math.sin(d * D2R), Math.cos(d * D2R)], SURF = { "wall+": [0, 0, -1], "wall-": [0, 0, 1], plate: [0, 0, -1], inc35: tiltN(55), pad50: tiltN(40), back20: tiltN(20), back30: tiltN(30), back12: tiltN(12) }, limbOf = b => CHAIN[(/^hand/.test(b) ? "arm" : "leg") + b.slice(-1)], limbRx = b => new RegExp(/^hand/.test(b) ? "^(hand|radius|th\\d|fi\\d|fm\\d|fr\\d|fl\\d)" + b.slice(-1) + "$" : "^(foot|toes)" + b.slice(-1) + "$");
   const isGrip = s => /^(bar|post|rope|wrist|dip)$/.test(s);
   function extent(rx, n) {      // 匹配部位沿 −n 方向最远的位置（沿 n 的最小坐标）
-    const si = S.meshes.skin.geometry.attributes.skinIndex.array; let k = 0, m = Infinity; S.rig.updateMatrixWorld(true);
+    const si = S.meshes.skin.geometry.userData.si0; let k = 0, m = Infinity; S.rig.updateMatrixWorld(true);
     skinSamples((x, y, z) => { if (rx.test(S.M.bones[si[S.samp[k++] * 4]].n)) m = Math.min(m, x * n[0] + y * n[1] + z * n[2]); }); return m;
   }
   function palmTo(s, n, dir) {      // 手掌贴平支撑面：法线 n，手指朝 dir（投影到面内）
@@ -922,7 +933,7 @@
         if (isGrip(L.s)) {
           const g = gripPos(s); if (L.s === "bar") { if (e.bar) { g.y = e.bar.y; g.z = e.bar.z; } else e.bar = { y: g.y, z: g.z }; }
           if (L.w != null) g.x = sg * L.w * W; if (L.x != null) g.x = L.x; if (L.s === "rope") { g.y = e.bar.y - L.drop; g.z = e.bar.z; e.rope = [g.x, L.drop]; } if (L.dy) g.y += L.dy; if (L.dz) g.z += L.dz;
-          e.locks[b] = { grip: L.s, p: g }; continue; }
+          e.locks[b] = { grip: L.s, p: g, of: L.of }; continue; }
         const p = wpos(b, new T.Vector3()); if (L.x != null) p.x = sg * L.x; if (L.y != null) p.y = L.y; if (L.z != null) p.z = e.root.z + L.z; if (L.dz) p.z += L.dz;
         let q; if (/^hand/.test(b)) q = palmTo(s, n, L.dir || [0, 0, 1]); else { if (L.flat !== false) { bone.getWorldQuaternion(tmpQ); rotWorld(bone, new T.Vector3(0, 1, 0).applyQuaternion(tmpQ).normalize(), new T.Vector3(0, 1, 0)); } q = bone.getWorldQuaternion(new T.Quaternion()); }
         // 把末端直接放到目标处量厚度，再贴到支撑面上（不受够不够得着影响）
@@ -957,7 +968,7 @@
     const b = S.bal?.[a.id]; if (R0) { r.position.set(...simAt(R0, t)); S.rig.updateMatrixWorld(true); } else if (b) { const o = simAt(b, t); if (o[3] || o[4]) { r.quaternion.premultiply(qT.setFromEuler(eul.set(o[3], 0, o[4], "XYZ"))); S.rig.updateMatrixWorld(true); if (e.anchor) r.position.add(e.anchor.clone().sub(avgPos(a.anchor))); } r.position.x += o[0]; r.position.y += o[2]; r.position.z += o[1]; S.rig.updateMatrixWorld(true); }
     for (const [n, L] of Object.entries(e.locks)) {
       const ch = limbOf(n), s = n.slice(-1), w = onW(L.on, t); if (w <= 0) continue;
-      if (L.grip) for (let k = 0; k < 3; k++) { const h = S.bones[S.BI[n]], to = L.grip === "wrist" ? wpos("handL", new T.Vector3()).lerp(wpos("forearmL"), 0.28) : L.p; solveIK(ch, { p: wpos(n, new T.Vector3()).add(to.clone().sub(gripPos(s))), q: h.getWorldQuaternion(new T.Quaternion()) }); S.rig.updateMatrixWorld(true); }
+      if (L.grip) for (let k = 0; k < 3; k++) { const h = S.bones[S.BI[n]], to = L.of ? wpos(L.of[0], new T.Vector3()).lerp(wpos(L.of[1]), L.of[2]).add(tmpV.set(...(L.of[3] || [0, 0, 0]))) : L.grip === "wrist" ? wpos("handL", new T.Vector3()).lerp(wpos("forearmL"), 0.28) : L.p; solveIK(ch, { p: wpos(n, new T.Vector3()).add(to.clone().sub(gripPos(s))), q: h.getWorldQuaternion(new T.Quaternion()) }); S.rig.updateMatrixWorld(true); }
       else { const p = L.p.clone(), q = L.q.clone(); if (L.heel) { const h = heelOff(L, t), tb = S.bones[S.BI["toes" + s_(n)]]; if (tb) tb.rotation.set(-h.an, 0, 0); p.y += h.y; p.z += h.z; q.premultiply(qT.setFromAxisAngle(tmpV.set(1, 0, 0), h.an)); } if (L.path) { const o = sample(L.path, t, true); p.x += o[0]; p.y += o[1]; p.z += o[2]; } if (w < 1 && ch[0].startsWith("upperarm")) {      // 手伸过去 / 收回来：在关节角度上过渡。按手的位置过渡会在快伸直时把肘「啪」地拉直
           const J = ["upperarm", "forearm", "forearm2", "forearm3", "radius", "hand"].map(x => S.bones[S.BI[x + s]]).filter(Boolean), Q = J.map(o => o.quaternion.clone()); solveIK(ch, { p, q }); solveIK(ch, { p, q }); J.forEach((o, i) => o.quaternion.copy(Q[i].slerp(o.quaternion, w))); S.rig.updateMatrixWorld(true); continue; }
         const h = S.bones[S.BI[n]], T_ = w >= 1 ? { p, q } : { p: wpos(n, new T.Vector3()).lerp(p, w), q: h.getWorldQuaternion(new T.Quaternion()).slerp(q, w) }; solveIK(ch, T_); solveIK(ch, T_); }
@@ -966,11 +977,11 @@
     S.rig.updateMatrixWorld(true);
   }
   function envContacts(a, t) {
-    const e = S.ref.env, si = S.meshes.skin.geometry.attributes.skinIndex.array, all = []; let k = 0; skinSamples((x, y, z) => all.push([x, y, z, si[S.samp[k++] * 4]])); const out = [];
+    const e = S.ref.env, si = S.meshes.skin.geometry.userData.si0, all = []; let k = 0; skinSamples((x, y, z) => all.push([x, y, z, si[S.samp[k++] * 4]])); const out = [];
     const touch = (rx, s, tol, w) => { const n = SURF[s] || [0, 1, 0], c = s === "floor" ? 0 : s === "ball" ? 0.24 : e.h[s] ?? 0, d = p => p[0] * n[0] + p[1] * n[1] + p[2] * n[2], q = all.filter(p => rx.test(S.M.bones[p[3]].n)); if (!q.length) return; const m = Math.min(...q.map(d)); if (tol != null && m > c + tol) return;
       const l = q.filter(p => d(p) < m + 0.018), ax = n[1] > 0.7 ? [0, 2] : [0, 1]; for (const pick of new Set(ax.flatMap(j => { const o = l.slice().sort((p, r) => p[j] - r[j]); return [o[0], o[o.length - 1]]; }))) { const nm = S.M.bones[pick[3]].n; out.push({ p: pick.slice(0, 3).map((v, j) => v + n[j] * (c - d(pick))), bone: pick[3], w: (w ?? 1) * (/^(th|fi|fm|fr|fl)\d/.test(nm) ? 0.08 : 1), ...(n[1] > 0.99 ? {} : { n, mu: a.gym ? 0.6 : /hand/.test(rx.source) ? 0.7 : 0.35 }) }); } };
     for (const [n, L] of Object.entries(a.env.at || {})) { if (L.s === "plate" || onW(L.on, t) < 0.97) continue; if (L.path && Math.hypot(...sample(L.path, t + 0.004, true).map((v, k) => v - sample(L.path, t - 0.004, true)[k])) > 0.004) continue; if (isGrip(L.s)) { if (L.s !== "wrist") { const p = gripPos(n.slice(-1)); if (L.s === "dip" || L.s === "bar") { const k = L.s === "dip" ? "z" : "x", d = wpos(n, new T.Vector3())[k] - p[k]; p[k] += Math.max(-0.035, Math.min(0.035, d)); }      // 杠压在整个手掌宽度上，压力中心可以沿杠移动：人会让合力尽量穿过手腕（手掌半宽 3.5 cm 以内）
-      out.push({ p: p.toArray(), bone: S.BI[n], grip: true, two: L.s === "post", w: L.load }); } else out.push({ p: gripPos("R").toArray(), bone: S.BI.handR, wrist: true }); } else touch(limbRx(n), L.s, null, L.load); }
+      out.push({ p: p.toArray(), bone: S.BI[n], grip: true, two: L.s === "post", w: L.load }); } else out.push({ p: gripPos("R").toArray(), bone: S.BI.handR, wrist: true }); } else touch(a.gym?.step ? new RegExp("^toes" + n.slice(-1) + "$") : limbRx(n), L.s, null, L.load); }      // 脚跟悬空的提踵：只有前脚掌受力
     for (const [rx, s] of Object.entries(a.env.rest || {})) touch(new RegExp(rx), s, a.env.tol || 0.022, a.env.light?.includes(rx) ? 0.05 : null);
     for (const [b, u, sf, off] of a.env.pts || []) for (const s of "LR") {      // 垫子边缘的支撑点：座椅前缘托住大腿远端；凳子边托住肩胛下缘
       if (b === "chest") { const c = wpos("chest", new T.Vector3()); out.push({ p: [s === "L" ? 0.1 : -0.1, e.h[sf], c.z], bone: S.BI.chest }); continue; }
@@ -1030,6 +1041,9 @@
       let num = 0, den = 1e-6; out.forEach((q, i) => { const k = i ? -1 : 1, s = "LR"[i]; for (const n of ["forearm", "upperarm"]) { const r = new T.Vector3(...q.p).sub(wpos(n + s, new T.Vector3())), X = r.clone().cross(new T.Vector3(k, 0, 0)), t = r.clone().cross(new T.Vector3(...q.f)); num -= X.dot(t); den += X.lengthSq(); } });
       const m = F / 4, t = Math.max(-m, Math.min(m, num / den)); out[0].f[0] += t; out[1].f[0] -= t; }
     if (g.lever) for (const s of "LR") { const q = shinPt(a, s, g.lever * 0.05); out.push({ p: q.p.toArray(), f: q.fl.multiplyScalar(g.lever * F / 2).toArray(), bone: S.BI["shin" + s] }); }
+    if (g.push) for (const s of "LR") out.push({ p: gripPos(s).toArray(), f: g.push.map(v => v * F / 2), bone: S.BI["hand" + s] });      // 坐姿推胸机：把手往回压
+    if (g.knee) for (const s of "LR") out.push({ p: wpos("thigh" + s, new T.Vector3()).lerp(wpos("shin" + s), 0.9).toArray(), f: [0, -F / 2, 0], bone: S.BI["thigh" + s] });      // 坐姿提踵：压垫压在膝盖上方
+    if (g.hack) for (const s of "LR") out.push({ p: wpos("upperarm" + s, new T.Vector3()).toArray(), f: g.hack.map(v => v * F / 2), bone: S.BI["clav" + s] });      // 哈克深蹲：肩垫沿滑轨往下压
     if (g.sled) for (const s of "LR") out.push({ p: wpos("foot" + s, new T.Vector3()).lerp(wpos("toes" + s, new T.Vector3()), 0.45).toArray(), f: g.sled.map(v => v * F / 2), bone: S.BI["foot" + s] });
     return out;
   }
@@ -1049,13 +1063,25 @@
     if (g.lever) { G.userData.roll = cy(0.05, new T.Vector3(-0.2, 0, 0), new T.Vector3(0.2, 0, 0), M_.pad); G.userData.arm = ["L", "R"].map(() => cy(0.014, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.metal)); }
     if (g.sled) { const o = new T.Mesh(new T.BoxGeometry(0.5, 0.42, 0.035), M_.metal); G.add(o); G.userData.plate = o; cy(0.02, new T.Vector3(-0.2, 0.08, r.z), new T.Vector3(-0.2, 0.08, r.z + 1.45), M_.steel); cy(0.02, new T.Vector3(0.2, 0.08, r.z), new T.Vector3(0.2, 0.08, r.z + 1.45), M_.steel); G.userData.post = cy(0.025, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.metal); }
     if (g.goblet) { const o = new T.Group(); for (const y of [-0.075, 0.075]) { const c = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.07, 32), M_.metal); c.position.y = y; o.add(c); } const h = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 0.12, 20), M_.steel); o.add(h); G.add(o); G.userData.gob = o; }
+    if (g.push) { G.userData.grips = ["L", "R"].map(() => cy(0.014, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.steel)); G.userData.levers = ["L", "R"].map(() => cy(0.02, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.metal)); for (const x of [-0.42, 0.42]) cy(0.025, new T.Vector3(x, 0, r.z - 0.1), new T.Vector3(x, 1.75, r.z - 0.1), M_.metal); cy(0.025, new T.Vector3(-0.42, 1.75, r.z - 0.1), new T.Vector3(0.42, 1.75, r.z - 0.1), M_.metal); }
+    if (g.knee) { G.userData.kpad = cy(0.045, new T.Vector3(-0.24, 0, 0), new T.Vector3(0.24, 0, 0), M_.pad); G.userData.karm = cy(0.02, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.metal); }
+    if (g.step) { const b = new T.Mesh(new T.BoxGeometry(0.5, g.step, 0.14), M_.metal), p = e.locks.footL.p; b.position.set(0, g.step / 2, p.z + 0.15); G.add(b); }
+    if (g.hack) { G.userData.spads = ["L", "R"].map(() => cy(0.045, new T.Vector3(-0.06, 0, 0), new T.Vector3(0.06, 0, 0), M_.pad)); G.userData.back = new T.Mesh(new T.BoxGeometry(0.4, 0.86, 0.07), M_.pad); G.add(G.userData.back); const d = new T.Vector3(...g.hack), c = r.clone().addScaledVector(new T.Vector3(0, -d.z, d.y), 0.16); for (const x of [-0.27, 0.27]) cy(0.022, c.clone().addScaledVector(d, -0.95).setX(x), c.clone().addScaledVector(d, c.y / -d.y).setX(x), M_.steel); }
+    if (g.rope) G.userData.ends = ["L", "R"].map(() => cy(0.013, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.rope));
+    if (g.towel) G.userData.towel = cy(0.012, new T.Vector3(), new T.Vector3(0, 0.1, 0), M_.pad);
     if (g.dip) for (const s of "LR") { const p = e.locks["hand" + s].p; cy(0.02, new T.Vector3(p.x, p.y, p.z - 0.4), new T.Vector3(p.x, p.y, p.z + 0.3), M_.steel); for (const z of [-0.38, 0.28]) cy(0.022, new T.Vector3(p.x, 0, p.z + z), new T.Vector3(p.x, p.y, p.z + z), M_.metal); }
     G.traverse(c => c.layers.enable(1));
   }
   const link = (o, A, B) => { const d = B.clone().sub(A); o.scale.y = Math.max(1e-3, d.length()); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); };
   function gymUpdate(a) {
     const G = S.props.gym[0], u = G.userData, g = a.gym; if (u.id !== a.id) gymBuild(a); const U_ = G.userData, L = gripPos("L"), R = gripPos("R"), mid = L.clone().add(R).multiplyScalar(0.5);
-    for (const [s, c] of U_.cables) link(c, pulley(a, s), g.cable.each ? gripPos(s) : mid);
+    const knot = U_.ends ? mid.clone().add(pulley(a, "L").sub(mid).normalize().multiplyScalar(0.17)) : mid;
+    for (const [s, c] of U_.cables) link(c, pulley(a, s), g.cable.each ? gripPos(s) : knot);
+    U_.ends?.forEach((c, i) => link(c, knot, i ? R : L));
+    if (U_.towel) link(U_.towel, L, R);
+    if (U_.grips) [L, R].forEach((p, i) => { const x = i ? -1 : 1, up = new T.Vector3(0.05 * x, 0, 0); link(U_.grips[i], p.clone().sub(up), p.clone().add(up)); link(U_.levers[i], p.clone().add(up), new T.Vector3(0.42 * x, 1.75, S.ref.root.z - 0.1)); });
+    if (U_.kpad) { const k = wpos("thighL", new T.Vector3()).lerp(wpos("shinL"), 0.9).add(wpos("thighR", new T.Vector3()).lerp(wpos("shinR"), 0.9)).multiplyScalar(0.5); k.y += 0.125; link(U_.kpad, k.clone().add(new T.Vector3(-0.24, 0, 0)), k.clone().add(new T.Vector3(0.24, 0, 0))); link(U_.karm, k, new T.Vector3(0, 0.12, k.z + 0.42)); }
+    if (U_.back) { const d = new T.Vector3(...g.hack), n = new T.Vector3(0, -d.z, d.y), pel = wpos("pelvis", new T.Vector3()); U_.back.position.copy(pel).addScaledVector(d, -0.3).addScaledVector(n, 0.155); U_.back.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), d); ["L", "R"].forEach((s, i) => { const p = wpos("upperarm" + s, new T.Vector3()).lerp(wpos("chest"), 0.25).addScaledVector(d, -0.075), h = new T.Vector3(0.065, 0, 0); link(U_.spads[i], p.clone().sub(h), p.clone().add(h)); }); }
     if (U_.handle) { const d = L.clone().sub(R).normalize(), k = g.handle === "bar" ? 0.1 : 0.03; link(U_.handle, R.clone().addScaledVector(d, -k), L.clone().addScaledVector(d, k)); }
     if (U_.roll) { const q = ["L", "R"].map(s => shinPt(a, s, g.lever * 0.1)); link(U_.roll, q[1].p.clone().add(new T.Vector3(-0.09, 0, 0)), q[0].p.clone().add(new T.Vector3(0.09, 0, 0))); q.forEach((v, i) => { const x = (i ? -1 : 1) * 0.14; link(U_.arm[i], v.k.clone().add(new T.Vector3(x, 0, 0)), v.p.clone().add(new T.Vector3(x, 0, 0))); }); }
     if (U_.plate) { const f = wpos("footL", new T.Vector3()).add(wpos("footR", new T.Vector3())).multiplyScalar(0.5), t = wpos("toesL", new T.Vector3()).add(wpos("toesR", new T.Vector3())).multiplyScalar(0.5), z = Math.max(f.z, t.z) + 0.075; U_.plate.position.set(0, (f.y + t.y) / 2, z); link(U_.post, new T.Vector3(0, f.y - 0.15, z), new T.Vector3(0, 0.08, z)); }
@@ -1075,13 +1101,28 @@
       const b = S.bones[S.BI["hand" + s]], L = S.ref.locks["arm" + s]; let f = wpos("fm1" + s).clone().sub(wpos("hand" + s)); const fl = f.clone(); fl.y = 0.005; rotWorld(b, f.normalize(), fl.normalize()); b.updateMatrixWorld(true);
       const d = wpos("fi1" + s).clone().sub(wpos("fl1" + s)); f = wpos("fm1" + s).clone().sub(wpos("hand" + s)).normalize(); d.addScaledVector(f, -d.dot(f)); const e = f.clone().cross(tmpV.set(0, 1, 0)).multiplyScalar(s === "L" ? 1 : -1).normalize(); d.normalize();      // 掌心朝下：食指在内侧、小指在外侧
       const an = Math.atan2(d.clone().cross(e).dot(f), d.dot(e)), pq = b.parent.getWorldQuaternion(new T.Quaternion()), bq = b.getWorldQuaternion(new T.Quaternion()); b.quaternion.copy(pq.invert().multiply(new T.Quaternion().setFromAxisAngle(f, an).multiply(bq))); b.updateMatrixWorld(true);
-      const si = S.meshes.skin.geometry.attributes.skinIndex.array, rx = new RegExp("^(hand|th|fi|fm|fr|fl)\\d?" + s + "$"); let k = 0, m = Infinity; S.rig.updateMatrixWorld(true); skinSamples((x, y) => { if (rx.test(S.M.bones[si[S.samp[k++] * 4]].n)) m = Math.min(m, y); });
+      const si = S.meshes.skin.geometry.userData.si0, rx = new RegExp("^(hand|th|fi|fm|fr|fl)\\d?" + s + "$"); let k = 0, m = Infinity; S.rig.updateMatrixWorld(true); skinSamples((x, y) => { if (rx.test(S.M.bones[si[S.samp[k++] * 4]].n)) m = Math.min(m, y); });
       L.q = b.getWorldQuaternion(new T.Quaternion()); if (m < 1) L.p.y -= m;
     }
     if ((a.props || []).includes("bar")) { const g = gripPos("L").add(gripPos("R")).multiplyScalar(0.5); S.props.bar[0].position.copy(g); S.props.bar[0].children.forEach(c => { if (c.userData.post) { c.scale.y = g.y; c.position.y = -g.y / 2; } }); }
     for (const [k, list] of Object.entries(S.props)) list.forEach(o => o.visible = k === "gym" ? !!a.gym : (a.props || []).includes(k));
   }
-  function pose(t) {
+  /* 肩胛骨和锁骨（只管画面）：肩关节的位置由 clav 决定，不动；肩胛骨绕肩关节上旋，锁骨从胸锁关节指向肩峰。
+     抬手超过 30° 后，每抬 3° 肩胛骨上旋约 1°；手臂往后伸时不上旋。锁骨同时向后自转。 */
+  const v3 = () => new T.Vector3(), sA = v3(), sB = v3(), sC = v3(), sD = v3(), sQ = new T.Quaternion(), sR = new T.Quaternion(), sE = new T.Euler();
+  function scapula() {
+    if (S.BI.scapL == null) return; const J = S.M.joints, W = S.M.bones, c0 = W[S.BI.chest].w;
+    for (const s of "LR") {
+      const k = s === "L" ? 1 : -1, cl = S.bones[S.BI["clav" + s]], ua = S.bones[S.BI["upperarm" + s]], cla = S.bones[S.BI["cla" + s]], sc = S.bones[S.BI["scap" + s]], SC = J["sc" + s], GH = J["shoulder" + s], AC = J["ac" + s];
+      sA.set(0, -1, 0).applyQuaternion(sQ.copy(cl.quaternion).multiply(ua.quaternion)); const el = Math.acos(Math.max(-1, Math.min(1, -sA.y))) / D2R, back = Math.max(0, Math.min(1, 1 + 1.6 * Math.min(0, sA.z + 0.1))), up = 0.32 * back * 6 * Math.log(1 + Math.exp((el - 30) / 6));
+      sE.setFromQuaternion(cl.quaternion, "YZX"); sQ.setFromEuler(sE.set(-0.15 * up * D2R, sE.y, k * up * D2R, "YZX"));
+      sB.set(GH[0] - SC[0], GH[1] - SC[1], GH[2] - SC[2]).applyQuaternion(cl.quaternion).add(cl.position); sc.position.copy(sB); sc.quaternion.copy(sQ); for (const n of ["scc", "scs"]) { const b = S.bones[S.BI[n + s]]; b.position.copy(sB); b.quaternion.copy(sQ); b.updateMatrixWorld(true); }      // 肩关节在胸廓坐标里的位置
+      sC.set(AC[0] - GH[0], AC[1] - GH[1], AC[2] - GH[2]).applyQuaternion(sQ).add(sB).sub(cla.position).normalize(); sD.set(AC[0] - SC[0], AC[1] - SC[1], AC[2] - SC[2]).normalize();
+      cla.quaternion.setFromUnitVectors(sD, sC).multiply(sR.setFromAxisAngle(sD, -k * 0.6 * up * D2R)); sc.updateMatrixWorld(true); cla.updateMatrixWorld(true);
+    }
+  }
+  function pose(t) { pose1(t); scapula(); }
+  function pose1(t) {
     const a = ACTION[S.action] || ACTIONS[0], r = S.bones[0];
     if (!S.ref || S.refFor !== a.id) { prepare(a); S.refFor = a.id; }
     if (a.env) envPose(a, t); else {
@@ -1120,7 +1161,7 @@
   function contactsNow(a, t = S.phase) {
     if (a.env) return envContacts(a, t);
     if (a.props?.includes("bar")) return ["L", "R"].map(s => ({ p: gripPos(s).toArray(), bone: S.BI["hand" + s], grip: true }));
-    const g = S.meshes.skin.geometry, si = g.attributes.skinIndex.array, by = {}; let k = 0; const all = [];
+    const g = S.meshes.skin.geometry, si = g.userData.si0, by = {}; let k = 0; const all = [];
     skinSamples((x, y, z) => all.push([x, y, z, si[S.samp[k++] * 4]]));
     let lo = 0; if (a.id === "run") { lo = Math.min(...all.map(c => c[1])); if (lo > 0.05) lo = 0; }      // 跑步着地瞬间：以脚底最低点为准
     const near = a.id === "run" ? lo + 0.05 : a.id === "jacks" ? 0.035 : 0.022;      // 开合跳、跑步触地很短，差几毫米也算着地（鞋垫和足底软组织会压缩）
@@ -1197,7 +1238,7 @@
   function physics(dt) {
     const a = ACTION[S.action], ph = S.phys;
     if (!ph.dyn[a.id]) { dynamics(a); if (S.leans?.[a.id]) S.lean = S.leans[a.id]; pose(S.phase); dt = 0; }
-    const D = ph.dyn[a.id], N = D.act.length, f = S.phase * N, i = Math.floor(f) % N, w = f - Math.floor(f), A = D.act[i], B = D.act[(i + 1) % N], auth = a.id === "breathe" || a.id === "neck";
+    const D = ph.dyn[a.id], N = D.act.length, f = S.phase * N, i = Math.floor(f) % N, w = f - Math.floor(f), A = D.act[i], B = D.act[(i + 1) % N], auth = a.id === "breathe" || a.id === "neck" || !!a.pull;
     const k = S.blend ? ease(Math.min(1, S.blend.t)) : 1, sum = {}, cnt = {};
     for (const m of ph.mus) { const r = D.row[m.row], phy = r == null ? 0 : A[r] + (B[r] - A[r]) * w, tone = m.g >= 0 ? ACT[m.g] / D.gain : 0, want = auth ? (m.g >= 0 ? tone : phy) : Math.max(phy, 0.4 * tone);      // 共收缩：力矩很小的位置（如弯举顶端）主动肌也保持张力，下限取动作说明里强度的 40%
       m.act = S.blend && m.aFrom != null ? m.aFrom + (want - m.aFrom) * k : want; if (!S.blend) m.aFrom = m.act;
@@ -1234,24 +1275,28 @@
     let w = 0, r = 0, d = 0; for (const m of S.phys.mus) if (m.g === gi && m.ok && m.ratio) { w += m.vol; r += m.vol * m.ratio; d += m.vol * (m.rate || 0); }
     if (!w) return ""; const pc = Math.round((r / w - 1) * 100), v = d / w; return `${pc > 0 ? "+" : pc < 0 ? "−" : ""}${Math.abs(pc)}% ${!S.playing ? "" : v < -0.03 ? "向心" : v > 0.03 ? "离心" : "等长"}`;
   }
+  const pullOf = (a, n) => {      // 拉伸动作：被拉长的那一侧，肌腹比站立时长了多少
+    const gi = S.GI[n]; let w = 0, r = 0; for (const m of S.phys.mus) if (m.g === gi && m.ok && m.ratio && (!a.side || !m.side || m.side === a.side)) { w += m.vol; r += m.vol * m.ratio; } return w ? Math.round((r / w - 1) * 100) : 0; };
   function readout(now) {
     const ro = S.host?.querySelector(".b3-read"); if (!ro) return;
     if (S.playing && now - (S.readT || 0) < 110) return; S.readT = now;
     const a = ACTION[S.action];
-    const mus = topMus(a) || S.M.groups.map((g, gi) => ({ gi, n: g[1], pk: Math.max(0, ...((a.act || {})[g[0]] || []).map(k => k[1])) })).filter(x => x.pk > 0.25 && x.n !== "跟腱").sort((x, y) => y.pk - x.pk).slice(0, 5);
+    const mus = a.pull ? a.pull.map(n => ({ gi: S.GI[n], n: S.M.groups[S.GI[n]][1], pull: n })) : topMus(a) || S.M.groups.map((g, gi) => ({ gi, n: g[1], pk: Math.max(0, ...((a.act || {})[g[0]] || []).map(k => k[1])) })).filter(x => x.pk > 0.25 && x.n !== "跟腱").sort((x, y) => y.pk - x.pk).slice(0, 5);
     const key = S.sex + a.id + mus.map(m => m.gi).join();
     if (key !== S.lastRead || !ro.firstChild) {
       ro.innerHTML = (a.read || []).map(r => `<span class="ang"><em>${r[0]}</em><b></b></span>`).join("") + mus.map((m, i) => `<button type="button" class="mus" data-g="${m.gi}" title="点一下在模型上标出这块肌肉。百分比是肌腹长度相对站立姿势的变化；向心 = 边收缩边缩短，离心 = 边收缩边被拉长"><em>${m.n}</em><i><s style="background:${HUE[i]}"></s></i><small></small></button>`).join("");
       ro.hidden = !ro.innerHTML; S.lastRead = key; layout(); if (S.viewAuto && !S.focus) fitView();
     }
     ro.querySelectorAll(".ang b").forEach((b, i) => { b.textContent = readVal(a.read[i]); });
-    ro.querySelectorAll(".mus").forEach(b => { const gi = +b.dataset.g; b.querySelector("s").style.width = Math.round(Math.min(1, ACT[gi]) * 100) + "%"; b.querySelector("small").textContent = lenOf(gi); b.classList.toggle("on", S.pin?.part?.g === gi); });
+    if (a.pull || S.hotFor !== a.id) { paintHot(); S.hotFor = a.id; }      // 拉伸：被拉长的肌肉在模型上点亮
+    if (a.pull) ro.querySelectorAll(".mus").forEach((b, i) => { const p = pullOf(a, a.pull[i]); b.title = "拉伸时这块肌肉比站立时长了多少"; b.querySelector("s").style.width = Math.max(0, Math.min(100, p * 2.5)) + "%"; b.querySelector("small").textContent = p > 0 ? "拉长 " + p + "%" : "—"; b.classList.toggle("on", S.pin?.part?.g === +b.dataset.g); });
+    else ro.querySelectorAll(".mus").forEach(b => { const gi = +b.dataset.g; b.querySelector("s").style.width = Math.round(Math.min(1, ACT[gi]) * 100) + "%"; b.querySelector("small").textContent = lenOf(gi); b.classList.toggle("on", S.pin?.part?.g === gi); });
   }
   /* ---------- 发力曲线（画在进度条上方） ---------- */
   function drawCurve() {
     const cv = S.host?.querySelector(".b3-curve"); if (!cv) return;
-    const a = ACTION[S.action], top = a.id === "idle" ? null : topMus(a), key = a.id + S.sex + (S.pin?.part?.g ?? "") + cv.clientWidth + !!top;
-    if (key === S.curveKey) return; S.curveKey = key;
+    const a = ACTION[S.action], top = a.id === "idle" || a.pull ? null : topMus(a), key = a.id + S.sex + (S.pin?.part?.g ?? "") + cv.clientWidth + !!top;
+    if (key === S.curveKey) return; S.curveKey = key; const cap = S.host.querySelector(".b3-tlh > span"); if (cap) cap.textContent = a.pull ? "右上角 = 比站立时拉长了多少" : "曲线 = 肌肉发力，颜色对应右上角";
     const w = cv.clientWidth, h = cv.clientHeight, k = Math.min(2, devicePixelRatio || 1), g = cv.getContext("2d"); cv.width = w * k; cv.height = h * k; g.scale(k, k); g.clearRect(0, 0, w, h); if (!top || !w) return;
     const pg = S.pin?.part?.g, extra = pg >= 0 && !top.some(t => t.gi === pg) ? (S.phys.dyn[a.id].all || []).filter(t => t.gi === pg) : [];
     const list = [...top, ...extra], mx = Math.max(0.3, ...list.map(t => t.pk));
@@ -1428,7 +1473,7 @@
     }
     if (best) return { region: best.userData.region };
     const order = { health: ["organ", "bone", "skin"], muscle: ["muscle", "bone"], bone: ["organ", "bone"], skin: ["skin"], vessel: ["vessel", "organ", "bone"], nerve: ["nerve", "brain", "bone"] }[S.mode];
-    for (const L of order) {
+    for (const L of order) { if (!S.meshes[L]) continue;
       const pi = pickLayer(L, x, y, r.width, r.height); if (pi < 0) continue;
       const part = S.M.parts[pi];
       if (L !== "skin") return { region: S.partRegion[pi], part, layer: L };
@@ -1483,7 +1528,7 @@
   }
   function paintHot() {
     const h = S.hover?.part ? S.hover : S.pin || S.hover;
-    for (const m of Object.values(S.meshes)) { const sh = m.material.userData.sh; if (!sh) continue; sh.uniforms.hoverG.value = h?.part && h.part.g >= 0 ? h.part.g : -1; sh.uniforms.hoverR.value = h && h.layer !== "muscle" ? (S.RIDX[h.region] ?? -1) : -1; }
+    for (const m of Object.values(S.meshes)) { const sh = m.material.userData.sh; if (!sh) continue; sh.uniforms.hoverG.value = h?.part && h.part.g >= 0 ? h.part.g : S.meshes.muscle === m && ACTION[S.action]?.pull ? S.GI[ACTION[S.action].pull[0]] : -1; sh.uniforms.hoverR.value = h && h.layer !== "muscle" ? (S.RIDX[h.region] ?? -1) : -1; }
   }
   function setHover(h, e) {
     S.hover = h; paintHot();
@@ -1509,6 +1554,13 @@
   const MODES = { health: ["skin", "organ", "bone"], muscle: ["muscle", "bone", "eyes"], bone: ["bone", "organ"], skin: ["skin", "eyes"], vessel: ["vessel", "organ", "bone"], nerve: ["nerve", "brain", "eyes", "bone"] };
   function setMode(mode, persist) {
     if (!MODES[mode]) mode = "health";
+    if ((mode === "vessel" || mode === "nerve") && !S.meshes.vessel) {      // 第一次切到血管或神经：先下载这两层
+      const me = S, ld = S.host?.querySelector(".b3-loading"); S.wantMode = mode; S.host?.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+      if (ld) { ld.lastChild.textContent = "正在读取血管和神经（约 2 MB）…"; ld.hidden = false; }
+      if (!S.vnBusy) { S.vnBusy = true; loadData(S.body + "-vn").then(({ meta, buf }) => { if (S !== me) return; for (const [L, i] of Object.entries(meta.layers)) if (!S.meshes[L]) S.addLayer(L, i, buf); S.vnBusy = false; const l = S.host?.querySelector(".b3-loading"); if (l) l.hidden = true; if (S.wantMode) setMode(S.wantMode, persist); })
+        .catch(e => { if (S !== me) return; S.vnBusy = false; S.wantMode = null; console.warn(e); const l = S.host?.querySelector(".b3-loading"); if (l) l.lastChild.textContent = "血管和神经没有下载成功，检查网络后再点一次。"; setTimeout(() => { if (l) l.hidden = true; }, 2500); setMode(S.mode || "health"); }); }
+      if (S.mode) return; mode = "health"; }      // 刚打开就是血管模式：先显示健康模式，下载完再换
+    else S.wantMode = null;
     S.mode = mode; const m = S.meshes, sk = m.skin.material, bm = m.bone.material;
     for (const [L, mesh] of Object.entries(m)) mesh.visible = MODES[mode].includes(L);
     S.shell.visible = mode === "health";
@@ -1622,7 +1674,7 @@
     if (!S) {
       if (ld) ld.hidden = false;
       const say = t => { if (ld?.lastChild) ld.lastChild.textContent = t; };
-      onStage = say; say(cache[body] ? "正在准备…" : `正在读取${sex === "f" ? "女性" : "男性"}解剖数据（约 16 MB）…`);
+      onStage = say; say(cache[body] ? "正在准备…" : `正在读取${sex === "f" ? "女性" : "男性"}解剖数据（约 10 MB）…`);
       host.dataset.b3busy = 1;
       try {
         const { meta, buf } = await loadData(body);

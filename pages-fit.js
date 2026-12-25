@@ -346,7 +346,10 @@
   const bwOn = d => { const s = H.series("weight"), q = s.filter(z => z.d <= d); return (q[q.length - 1] || s[0])?.v || 0; };
   const e1 = l => { const b = C.EXTRA[l.a] ? bwOn(l.d) : 0; if (C.EXTRA[l.a] && !b) return 0; return l.sets.reduce((m, [w, r]) => w + b > 0 && r <= 15 ? Math.max(m, C.rmax(w + b, r)) : m, 0); };
   function sumView(S) { const dn = S.ex.map(x => [x, x.sets.filter(s => s.ok)]).filter(q => q[1].length), ton = dn.reduce((s, [x, L]) => s + L.reduce((a, q) => a + (q.w || 0) * (x.unit === "秒" ? 0 : q.r), 0), 0), pr = dn.filter(([x]) => { const L = logs(x.id), me = L.find(l => l.s === S.t0), old = L.filter(l => l.s !== S.t0 && l.d <= S.d); return me && old.length && e1(me) > Math.max(...old.map(e1)) + 0.01 && e1(me) > 0; });
-    return `<div class="callout green tp-sum"><b>${S.name}，完成</b>${S.fin} 分钟，${dn.reduce((s, q) => s + q[1].length, 0)} 组${ton ? `，总重量 ${r0(ton)} kg` : ""}。${pr.length ? `新纪录：${pr.map(([x]) => ACT[x.id]).join("、")}。` : ""}<br>接下来几小时内正常吃一顿，<a href="#/food">看看今天还能吃多少 →</a></div>`; }
+    return `<div class="callout green tp-sum"><b>${S.name}，完成</b>${S.fin} 分钟，${dn.reduce((s, q) => s + q[1].length, 0)} 组${ton ? `，总重量 ${r0(ton)} kg` : ""}。${pr.length ? `新纪录：${pr.map(([x]) => ACT[x.id]).join("、")}。` : ""}<br>接下来几小时内正常吃一顿，<a href="#/food">看看今天还能吃多少 →</a></div>${coolDown(S)}`; }
+  /* 练后拉伸：按今天练到的肌肉挑 3 个，不计入进度 */
+  const STRETCH = [["st_chest", ["chest", "fd"]], ["st_quad", ["quad"]], ["st_ham", ["ham", "glu"]], ["st_calf", ["calf"]], ["st_lat", ["back"]], ["st_rear", ["rd", "sd", "back"]]];
+  function coolDown(S) { const v = C.volume(S.ex.map(x => [x.id, x.sets.filter(s => s.ok).length])), L = STRETCH.map(([id, ms], i) => [id, Math.max(...ms.map(m => v[m] || 0)) - i / 100]).filter(q => has(q[0]) && q[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3); return L.length ? `<div class="tool tp-cool"><h3>想放松一下就拉伸，约 4 分钟</h3><ol class="tp-list">${L.map(([id]) => `<li><a href="#/train/${id}">${ACT[id]}</a><span>每边 30 秒，做 2 次</span></li>`).join("")}</ol><p class="meta">拉到有点紧就停，不要疼。不做也不影响增肌。</p></div>` : ""; }
 
   /* 组间休息计时：页面切换后仍在底部显示 */
   let T = null, tick = null, ac = null;

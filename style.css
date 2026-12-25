@@ -1213,7 +1213,7 @@ button#search { display: flex; align-items: center; gap: 8px; width: auto; color
 @media (max-width: 1000px) { #search span, #search kbd { display: none; } }
 @media (max-width: 820px) {
   .topbar { flex-wrap: nowrap; } .top-actions { margin-left: auto; } button#search { display: flex; min-width: 44px; min-height: 44px; justify-content: center; } #theme { min-width: 44px; min-height: 44px; }
-  #nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+  #nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
   #nav .nv-1, #nav .nv > button { display: block; width: 100%; min-height: 46px; padding: 8px 4px; text-align: center; font-size: 15px; line-height: 30px; border-radius: 12px; } .nv > button::after { display: none; } .nv { position: static; }
   .nv-m { top: auto; bottom: 100%; left: 8px; right: 8px; margin-bottom: 8px; } .nv.open .nv-m { grid-template-columns: 1fr 1fr; } #nav .nv-m a { padding: 13px 14px; background: var(--bg); }
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); } #tp-timer { bottom: calc(72px + env(safe-area-inset-bottom)); } .totop { bottom: calc(76px + env(safe-area-inset-bottom)); } #sbox { margin-top: 12px; max-height: calc(100dvh - 24px); } .sb-in input { font-size: 16px; }
@@ -1243,3 +1243,10 @@ button#search { display: flex; align-items: center; gap: 8px; width: auto; color
 .tp-one { margin-top: 18px; }
 @media (max-width: 700px) { .tp-one { margin-top: 14px; } #fx-train:has(#tp-step) .tp-top .eyebrow { display: none; } #fx-train:has(#tp-step) .tp-top h2 { font-size: 22px; } .tp-one .tp-now h2 { font-size: 27px; } .tp-one .tp-warm { padding: 10px 14px; margin-bottom: 12px; } }
 .fd-t { width: 100%; } .fd-t th, .fd-t td { padding: 7px 5px; text-align: right; white-space: nowrap; font-size: 14px; } .fd-t th:first-child, .fd-t td:first-child { text-align: left; white-space: normal; } .fd-t small { display: block; font-weight: 400; opacity: .7; }
+
+/* 部位页：做法、误区、问答 */
+.dodo { list-style: none; margin: 0; padding: 0; } .dodo > li { padding: 14px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; } .dodo > li:first-child { border-top: 0; padding-top: 0; }
+.dodo h3 { margin: 0 0 6px; } .dodo .steps { margin: 0 0 8px; padding-left: 1.4em; } .dodo .steps li { margin: 3px 0; }
+.dose { margin: 4px 0; } .dose b { display: inline-block; min-width: 5em; color: var(--muted); font-weight: 500; } .dodo .chips { margin-top: 8px; }
+.myths { margin: 0 0 22px; } .myths > div { padding: 10px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; } .myths > div:first-child { border-top: 0; } .myths dt { font-weight: 600; } .myths dt::before { content: "✕ "; color: var(--red); } .myths dd { margin: 4px 0 0; }
+details.more { border-top: 1px solid var(--line); padding: 10px 0; scroll-margin-top: 80px; } details.more > summary { font-weight: 600; min-height: 28px; } @media (max-width: 820px) { .mgrid { grid-template-columns: 1fr 1fr; } } details.more > p { margin: 6px 0 4px; } .srcs { margin: 14px 2px 20px; line-height: 1.8; }

@@ -15,7 +15,6 @@
 <header class="topbar">
   <a class="brand" href="#/"><span class="logo" aria-hidden="true"></span>身体手册</a>
   <nav id="nav" aria-label="主菜单">
-    <a class="nv-1" href="#/today">今天</a>
     <div class="nv"><button type="button" aria-expanded="false">训练</button><div class="nv-m"><a href="#/train">今天练</a><a href="#/train/plan">我的计划</a><a href="#/train/moves">动作大全</a></div></div>
     <div class="nv"><button type="button" aria-expanded="false">饮食</button><div class="nv-m"><a href="#/food">今天吃</a><a href="#/food/menu">一周菜单</a><a href="#/food/goal">热量与目标</a><a href="#/food/ref">查表与问答</a></div></div>
     <div class="nv"><button type="button" aria-expanded="false">身体</button><div class="nv-m"><a href="#/body">身体地图</a><a href="#/symptoms">哪里不舒服</a><a href="#/labs">化验</a><a href="#/checks">检查</a></div></div>
@@ -49,13 +48,14 @@
 <script src="body-physics.js"></script>
 <script src="body-skin.js"></script>
 <script src="body-tips.js"></script>
-<script>window.HTLITE = {"hide":["lib","cc","habits","trend","exp"],"cc":["cc_s8","cc_s4","cc_s9","cc_p2","cc_p6","cc_u2","cc_u4","cc_u3","cc_u1","cc_h4","cc_h3"]}; window.CC = { need: {"cc_p2":[1.32,1.1,"手肘","手肘"],"kneepushup":[0.83,0.97,"手肘","手肘"],"pushup":[0.83,1.02,"手肘","手肘"],"cc_p6":[0.87,0.89,"手肘","手肘"],"cc_s4":[0.41,0.55,"腰背","腰背"],"squat":[0.45,0.61,"膝","腰背"],"cc_s8":[1.18,1.18,"髋","髋"],"cc_s9":[1.73,1.67,"髋","髋"],"cc_u1":[0.78,0.86,"肩","肩"],"cc_u2":[0.54,0.68,"肩","肩"],"cc_u3":[1.14,0.87,"肩","肩"],"cc_u4":[0.96,1.23,"肩","肩"],"pronepullup":[0.91,1.75,"手肘","肩"],"legraise":[0.47,0.65,"腰背","腰背"],"hangraise":[0.69,0.74,"髋","髋"],"bridge":[0.38,0.56,"腰背","腰背"],"cc_h3":[1.25,1.16,"肩","肩"],"cc_h4":[1.19,1.16,"肩","手肘"]}, step: {} };</script>
+<script>window.HTLITE = {"hide":["lib","cc","habits","trend","exp","today"],"cc":["cc_s8","cc_s4","cc_s9","cc_p2","cc_p6","cc_u2","cc_u4","cc_u3","cc_u1","cc_h4","cc_h3"]}; window.CC = { need: {"cc_p2":[1.32,1.1,"手肘","手肘"],"kneepushup":[0.83,0.97,"手肘","手肘"],"pushup":[0.83,1.02,"手肘","手肘"],"cc_p6":[0.87,0.89,"手肘","手肘"],"cc_s4":[0.41,0.55,"腰背","腰背"],"squat":[0.45,0.61,"膝","腰背"],"cc_s8":[1.18,1.18,"髋","髋"],"cc_s9":[1.73,1.67,"髋","髋"],"cc_u1":[0.78,0.86,"肩","肩"],"cc_u2":[0.54,0.68,"肩","肩"],"cc_u3":[1.14,0.87,"肩","肩"],"cc_u4":[0.96,1.23,"肩","肩"],"pronepullup":[0.91,1.75,"手肘","肩"],"legraise":[0.47,0.65,"腰背","腰背"],"hangraise":[0.69,0.74,"髋","髋"],"bridge":[0.38,0.56,"腰背","腰背"],"cc_h3":[1.25,1.16,"肩","肩"],"cc_h4":[1.19,1.16,"肩","手肘"]}, step: {} };</script>
 <script src="body-cc.js"></script>
 <script src="body-gym.js"></script>
 <script src="body3d.js"></script>
 <script src="viz.js"></script>
 <script src="data-core.js"></script>
 <script src="data-body.js"></script>
+<script src="data-deep.js"></script>
 <script src="app.js"></script>
 <script src="pages.js"></script>
 <script src="data-fit.js"></script>

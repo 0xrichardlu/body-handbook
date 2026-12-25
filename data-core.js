@@ -185,7 +185,7 @@
     { id: "cervical", n: "宫颈筛查（HPV ± TCT）", region: "repro", every: p => (age(p) ?? 30) >= 30 ? 60 : 36, when: p => p && p.sex === "f" && A(p, 21, 65), why: "宫颈癌几乎都由持续 HPV 感染引起，筛查能在癌前病变阶段发现。" },
     { id: "breast", n: "乳腺筛查（超声 / 钼靶）", region: "repro", every: () => 24, when: p => p && p.sex === "f" && A(p, 40), why: "致密型乳腺（亚洲女性常见）单靠钼靶容易漏，常配合超声。" },
     { id: "psa", n: "PSA（和医生讨论利弊后决定）", region: "repro", every: () => 24, when: p => p && p.sex === "m" && A(p, 50, 70), why: "PSA 有过度诊断问题，适合在了解利弊后做共同决策。" },
-    { id: "selfExam", n: "乳房 / 睾丸自我检查", region: "repro", every: () => 1, why: "熟悉自己的正常状态，才能发现新出现的肿块或变化。" },
+    { id: "selfExam", n: "留意乳房 / 睾丸的变化", region: "repro", every: () => 12, why: "不用定日子，知道平时是什么样就好。有新的硬块或变化，马上去看。" },
     { id: "bone", n: "骨密度（DXA）", region: "bones", every: () => 24, when: p => p && ((p.sex === "f" && A(p, 65)) || (p.sex === "m" && A(p, 70)) || p.boneRisk), why: "骨质疏松在第一次骨折前没有症状。" },
     { id: "lungCT", n: "低剂量胸部 CT", region: "lungs", every: () => 12, when: p => p && p.smoker && A(p, 50, 80), why: "长期吸烟者（≥ 20 包年）的肺癌筛查。" },
     { id: "flu", n: "流感疫苗", region: "immune", every: () => 12, why: "每年毒株不同，秋季接种。" },

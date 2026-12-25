@@ -23,7 +23,7 @@
 
   /* ---------- 建立肌肉模型 ---------- */
   function create(T, M, geo, partRange, nBones, o = {}) {
-    const P = geo.attributes.position.array, si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, td = geo.attributes.tendA.array, ix = geo.index.array;
+    const P = geo.attributes.position.array, si = geo.userData.si0 || geo.attributes.skinIndex.array, sw = geo.userData.sw0 || geo.attributes.skinWeight.array, td = geo.attributes.tendA.array, ix = geo.index.array;
     const nv = P.length / 3, muA = new Float32Array(nv * 3).fill(-1), vol = new Float64Array(M.parts.length), pid = geo.userData.pid;
     for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3;
       vol[pid[ix[i]]] += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6; }

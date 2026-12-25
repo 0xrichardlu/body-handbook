@@ -290,11 +290,14 @@
       </div>${list}</div>`;
   }
   function mount3d() {
-    const el = $("[data-b3]"); if (!el || !window._b3) return;
+    const el = $("[data-b3]"); if (!el || !window._b3) return; const B = window._b3;
     const info = {};
     for (const r of R) { const s = regionStatus(r.id); info[r.id] = { name: esc(r.name), tone: s.tone, toneTxt: TONE_TXT[s.tone], reason: esc(s.reasons[0]?.txt || "") }; }
-    window.BODY3D.mount(el, { info, focus: window._b3.focus, action: window._b3.action, mode: window._b3.mode, onPick: id => { location.hash = "#/r/" + id; } })
+    const go = () => window.BODY3D.mount(el, { info, focus: B.focus, action: B.action, mode: B.mode, onPick: id => { location.hash = "#/r/" + id; } })
       .then(ok => { if (!ok && document.body.contains(el)) el.outerHTML = bodyMap(); });
+    if (!window._b3.focus && !window._b3.action && el.closest(".hh-3d") && matchMedia("(max-width: 820px)").matches && window.IntersectionObserver) {      // 手机首页：滑到模型附近才下载
+      const io = new IntersectionObserver(E => { if (!el.isConnected) io.disconnect(); else if (E.some(x => x.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: "0px 0px -80px" }); io.observe(el);
+    } else go();
   }
 
   /* ---------- 首页 ---------- */
@@ -306,7 +309,7 @@
     const recent = Object.keys(D).filter(d => d > addDays(t, -30) && Object.keys(D[d]).some(k => k !== "note" && k !== "habits")).length;      // 近 30 天记了几天：记得多才显示统计
     const act = {}; if (recent >= 7) Object.keys(D).forEach(d => { act[d] = Object.keys(D[d]).filter(k => k !== "note" && k !== "habits").length; });
     const red = openSymptoms().filter(s => s.red?.length), cks = allChecks().filter(x => x.tone !== "good" && !(x.last && x.every >= 9999)).sort((a, b) => (a.tone === "warn" ? 0 : 1) - (b.tone === "warn" ? 0 : 1)).slice(0, 5), ref = window.REFS(pro);
-    const pick = [["sleep", 0], ["move", 0], ["move", 2], ["food", 0]].map(([g, i]) => ref.find(x => x.id === g).items[i]);
+    const pick = [["sleep", 0, "#/r/sleep"], ["move", 0, "#/r/heart"], ["move", 2, "#/r/muscle"], ["food", 0, "#/food"]].map(([g, i, h]) => [...ref.find(x => x.id === g).items[i].slice(0, 2), h]);
     const levers = recent >= 7 ? DV.meters(window.LEVERS.map(l => { const a = leverAvg(l.id); return { label: `${l.icon} ${l.name}`, plain: l.name, value: a ? Math.round(a.v * 100) : null, tone: a ? (a.v >= 0.75 ? "" : a.v >= 0.5 ? "warn" : "bad") : "", tip: a ? `${l.name}：${Math.round(a.v * 100)} 分（${a.n} 天有记录）` : `${l.name}：近 7 天没有数据` }; }), { max: 100, noneText: "–" }) : "";
     return `
     <section class="home-hero">
@@ -314,8 +317,8 @@
         <span class="eyebrow">${now.getMonth() + 1} 月 ${now.getDate()} 日，周${WD[now.getDay()]}</span>
         <h1>从头到脚，<br>先懂原理，<br>再照着做。</h1>
         <p>21 个身体部位，每个都讲清楚原理、大概做到什么程度、什么情况要看医生。不用记录，当参考看就行。</p>
-        <div class="hh-btns"><a class="btn primary" href="#/today">看今天的参考 →</a><a class="btn" href="#/body">身体地图</a></div>
-        <div class="hh-stats hh-ref">${pick.map(([n, v]) => `<a href="#/today"><b>${esc(v)}</b><span>${n}</span></a>`).join("")}</div>
+        <div class="hh-btns"><a class="btn primary" href="#/body">身体地图 →</a><a class="btn" href="#/train">今天练什么</a></div>
+        <div class="hh-stats hh-ref">${pick.map(([n, v, h]) => `<a href="${h}"><b>${esc(v)}</b><span>${n}</span></a>`).join("")}</div>
       </div>
       <div class="hh-3d">${stage3d({ cls: "dark" })}</div>
     </section>
@@ -324,7 +327,7 @@
     <div class="home-cards">
       ${levers ? `<div class="panel"><div class="panel-h"><b>六个杠杆</b><span>近 7 天，满分 100</span></div>${levers}</div>` : ""}
       ${top.length ? `<div class="panel"><div class="panel-h"><b>最需要关注</b><a href="#/body">全部 →</a></div><div class="mini-rows">${top.map(x => `<a class="mini-row t-${x.s.tone}" href="#/r/${x.r.id}"><i></i><span><b>${esc(x.r.name)}</b><em>${esc(x.s.reasons[0]?.txt || "")}</em></span></a>`).join("")}</div></div>` : ""}
-      <div class="panel"><div class="panel-h"><b>先做哪几件</b><a href="#/today">全部参考 →</a></div><div class="mini-rows">${[["睡够", "影响几乎每个部位，先保证它。", "#/r/brain"], ["每天走走，每周练两次力量", "对心脏、血糖、骨头都有用。", "#/train"], ["每餐有菜、有一掌心蛋白质", "先管这两样，不用算热量。", "#/food"]].map(([n, c, h]) => `<a class="mini-row" href="${h}"><i></i><span><b>${n}</b><em>${c}</em></span></a>`).join("")}</div></div>
+      <div class="panel"><div class="panel-h"><b>先做哪几件</b><a href="#/body">按部位看 →</a></div><div class="mini-rows">${[["睡够", "影响几乎每个部位，先保证它。", "#/r/brain"], ["每天走走，每周练两次力量", "对心脏、血糖、骨头都有用。", "#/train"], ["每餐有菜、有一掌心蛋白质", "先管这两样，不用算热量。", "#/food"]].map(([n, c, h]) => `<a class="mini-row" href="${h}"><i></i><span><b>${n}</b><em>${c}</em></span></a>`).join("")}</div></div>
       <div class="panel"><div class="panel-h"><b>${pro.birth ? "你这个年龄建议做的检查" : "建议做的检查"}</b><a href="#/checks">全部 →</a></div>
         <div class="mini-rows">${cks.map(x => `<a class="mini-row t-${x.tone}" href="#/checks"><i></i><span><b>${esc(x.c.n)}</b><em>${x.tone === "warn" ? `上次 ${x.last}，该再查了` : every(x)}</em></span></a>`).join("")}</div>${pro.birth ? "" : `<p class="meta"><a href="#/data">填出生年份和性别</a>，这里会更准。只用填一次。</p>`}</div>
     </div>
@@ -334,18 +337,7 @@
     <div class="principles">${window.AXIOMS.map(x => `<a class="principle" href="#/principles#${x.id}"><b><span class="ax">${x.id}</span> ${esc(x.name)}</b><span>${esc(x.core)}</span></a>`).join("")}</div>`;
   }
 
-  /* ---------- 今天：参考（#/today），记录表单在 #/today/日期 ---------- */
-  function refView() {
-    const p = profile(), G = window.REFS(p), hs = store.get("habits", []), cur = days()[today()] || {};
-    return `<h2 class="page-h">今天参考</h2>
-    <p class="lead">大概做到这些就够了，不用测量，也不用记录。某天没做到没关系，看平时多数日子。</p>
-    ${window.HTFIT?.card(today()) || ""}
-    <div class="log-grid">${G.map(g => `<div class="tool log-g"><h2>${g.icon || LV[g.id].icon} ${g.name || LV[g.id].name}</h2>${refList(g)}</div>`).join("")}</div>
-    ${hs.length ? `<div class="tool"><h2>我想养成的习惯</h2><div class="chips">${hs.map(h => `<button type="button" class="tog ${cur.habits?.[h.id] ? "on" : ""}" data-h="${h.id}">${cur.habits?.[h.id] ? "✓ " : ""}${esc(h.t)}</button>`).join("")}</div><p class="meta" style="margin:8px 0 0">当提醒看就行，想打勾也可以。在<a href="#/habits">习惯</a>里增删。</p></div>` : ""}
-    <p class="meta">这些是给一般成年人的参考。怀孕、有慢性病、正在吃药或受伤恢复中的人，以医生说的为准。${p.height && p.birth ? "" : `<a href="#/data">填一次年龄和身高</a>，睡眠、体重和腰围会按你的情况算。`}</p>
-    <p class="meta"><a href="#/today/${today()}">想记一下今天的数据 →</a></p>`;
-  }
-
+  /* ---------- 记录表单：#/today/日期 ---------- */
   /* ---------- 今日记录 ---------- */
   const GROUPS = [
     { t: "☾ 睡眠", ks: ["sleepH", "sleepQ", "bedtime"] },
@@ -376,7 +368,7 @@
     <div class="day-nav"><a href="#/today/${addDays(d, -1)}">← ${fmtD(addDays(d, -1))}</a>
       <h2 class="page-h">${isToday ? "记录今天" : d} · 周${WD[new Date(d + "T12:00").getDay()]}</h2>
       ${isToday ? "<span></span>" : `<a href="#/today/${addDays(d, 1)}">${fmtD(addDays(d, 1))} →</a>`}</div>
-    <p class="lead">可选。只记你碰巧知道的，空着也没关系，改动会自动保存。<a href="#/today">← 回到今天的参考</a></p>
+    <p class="lead">可选。只记你碰巧知道的，空着也没关系，改动会自动保存。<a href="#/trend">← 回到趋势</a></p>
     ${habits.length ? `<div class="tool"><h2>我的习惯</h2><div class="chips">${habits.map(h => `<button type="button" class="tog ${cur.habits?.[h.id] ? "on" : ""}" data-h="${h.id}">${cur.habits?.[h.id] ? "✓ " : ""}${esc(h.t)}</button>`).join("")}</div><p class="meta" style="margin:8px 0 0">在<a href="#/habits">习惯</a>里增删。</p></div>` : ""}
     <div class="log-grid">${GROUPS.map(g => `<div class="tool log-g"><h2>${g.t}</h2>${g.ks.map(k => field(k, cur[k])).join("")}</div>`).join("")}</div>
     <div class="tool"><h2>备注</h2><textarea id="note" rows="3" placeholder="吃了什么特别的、哪里不舒服、生病、出差、例假……这些都是解释数据的线索">${esc(cur.note || "")}</textarea></div>
@@ -424,7 +416,8 @@
     const s = regionStatus(id), idx = R.indexOf(r), prev = R[idx - 1], next = R[idx + 1];
     const habits = store.get("habits", []);
     const lib = (window.LIB || []).filter(i => i.reg.includes(id)).sort((a, b) => (a.reg[0] === id ? 0 : 1) - (b.reg[0] === id ? 0 : 1) || (a.k === "protocol" ? -1 : 0));
-    const syms = openSymptoms(id);
+    const syms = openSymptoms(id), D = window.DEEP?.[id] || {}, LT = window.HTLITE, RF = window.REFS(profile());
+    const refs = (D.refs || []).flatMap(([g, ...k]) => k.map(n => RF.find(x => x.id === g).items[n])), moveName = a => window.BODY3D?.actions?.find(x => x.id === a)?.n;
     return `<section class="region-hero">
       <div class="rh-text">
         <div class="crumb"><a href="#/body">身体地图</a> / ${r.zone} · ${idx + 1} / ${R.length}</div>
@@ -435,22 +428,26 @@
       </div>
       <div class="rh-3d">${ACT_DEFAULT[id] ? stage3d({ focus: id, cls: "dark", actions: true, action: ACT_DEFAULT[id], mode: id === "bones" || id === "feet" ? "bone" : id === "lungs" ? "health" : "muscle" }) : stage3d({ focus: id, cls: "dark" })}</div>
     </section>
-    <div class="tool">
-      <h2>原理 ${r.ax.map(a => `<a class="ax" href="#/principles#${a}" data-tip="${esc(AXM[a].name + "：" + AXM[a].core)}">${a}</a>`).join("")}</h2>
-      <p>${esc(r.principle)}</p>
-      <h3>关键机制</h3><ul>${r.mech.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-      <h3>哪些杠杆在起作用</h3>
-      ${DV.meters(window.LEVERS.map(l => ({ label: `${l.icon} ${l.name}`, plain: l.name, value: r.levers[l.id] || null, display: ["", "有影响", "较大", "关键"][r.levers[l.id] || 0], tip: `${l.name}对${r.name}的影响：${["无直接影响", "有影响", "影响较大", "关键杠杆"][r.levers[l.id] || 0]}` })), { max: 3, compact: true, noneText: "–" })}
-    </div>
-    ${r.metrics.length ? `<div class="tool"><h2>参考值</h2><p class="meta">一般成年人的范围。体检单或手环上碰巧有数字时，可以来对照。</p><div class="mgrid">${r.metrics.map(k => { const x = reading(k), m = M[k]; return `<a class="mcard t-${x?.tone || "none"}" href="#/trend/${k}"><span class="mc-n">${esc(m.n)}</span><b class="${x ? "" : "ref"}">${esc(x ? x.display : window.refTxt(k, profile()))}</b><span class="mc-l">${x ? `${esc(x.label || x.when)}，参考 ${esc(window.refTxt(k, profile()))}` : ""}</span>${spark(k, m.kind === "daily" ? 30 : 730)}</a>`; }).join("")}</div></div>` : ""}
     <div class="tool"><h2>怎么做</h2>
-      <div class="practice-list">${r.practice.map((p, i) => { const hid = `${id}:${i}`, has = habits.some(h => h.id === hid); return `<div class="prac"><div><b>${esc(p.t)}</b><span class="meta">${esc(p.why)}</span></div><button class="small ${has ? "" : "primary"}" data-habit="${hid}">${has ? "✓ 已在习惯里" : "+ 加入习惯"}</button></div>`; }).join("")}</div>
+      <ol class="dodo">${(D.do || []).map(([t, how, much, easy, ...mv], i) => `<li id="d${i}"><h3>${esc(t)}</h3><ol class="steps">${how.split(">").map(x => `<li>${esc(x)}</li>`).join("")}</ol><p class="dose"><b>做多少</b>${esc(much)}</p><p class="dose"><b>不方便时</b>${esc(easy)}</p>${mv.length ? `<div class="chips">${mv.map(a => { const n = moveName(a); return n ? `<a class="chip" href="#/train/${a}">▶ ${esc(n)}</a>` : ""; }).join("")}</div>` : ""}</li>`).join("")}</ol>
+      <details class="more"><summary>还有这些，顺手做</summary><div class="practice-list">${r.practice.map((p, i) => { const hid = `${id}:${i}`, has = habits.some(h => h.id === hid); return `<div class="prac"><div><b>${esc(p.t)}</b><span class="meta">${esc(p.why)}</span></div>${LT ? "" : `<button class="small" data-habit="${hid}">${has ? "✓ 已在习惯里" : "+ 加入习惯"}</button>`}</div>`; }).join("")}</div></details>
     </div>
-    ${r.checks.length ? `<div class="tool"><h2>检查与筛查</h2>${checkRows(r.checks)}</div>` : ""}
-    <div class="tool redflag"><h2>⚑ 红旗：出现这些情况要尽快就医</h2>
+    ${refs.length || r.metrics.length ? `<div class="tool"><h2>大概做到什么程度</h2>${refs.length ? refList({ items: refs }) : ""}
+      ${r.metrics.length ? `<h3>体检单、手环上的数字怎么看</h3><p class="meta">一般成年人的范围。碰巧有数字时，可以来对照。</p><div class="mgrid">${r.metrics.map(k => { const x = reading(k), m = M[k]; return `<a class="mcard t-${x?.tone || "none"}" href="#/trend/${k}"><span class="mc-n">${esc(m.n)}</span><b class="${x ? "" : "ref"}">${esc(x ? x.display : window.refTxt(k, profile()))}</b><span class="mc-l">${x ? `${esc(x.label || x.when)}，参考 ${esc(window.refTxt(k, profile()))}` : ""}</span>${spark(k, m.kind === "daily" ? 30 : 730)}</a>`; }).join("")}</div>` : ""}</div>` : ""}
+    <div class="tool redflag"><h2>⚑ 出现这些情况，尽快就医</h2>
       <ul class="redlist">${r.red.map((x, i) => `<li>${esc(x)} <button class="small ghost" data-sym="${id}" data-red="${i}">我有这个</button></li>`).join("")}</ul>
       ${syms.length ? `<p class="meta">未处理的症状：${syms.map(x => `<a href="#/symptoms">${esc(x.desc)}</a>`).join("、")}</p>` : `<p class="meta">其他不适也可以<a href="#/symptoms/new/${id}">记一笔症状</a>。</p>`}${(p => p.length ? `<h3>常见的不舒服</h3><div class="chips">${p.map(x => `<a class="chip" href="#/symptoms/${x.id}">${esc(x.n)}</a>`).join("")}</div>` : "")((window.PAINS || []).filter(x => x.region === id))}
     </div>
+    ${D.myth ? `<div class="tool"><h2>常见误区</h2><dl class="myths">${D.myth.map(([a, b], i) => `<div id="m${i}"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
+      <h2>常见问题</h2>${D.qa.map(([q, a], i) => `<details class="more" id="q${i}"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>` : ""}
+    ${r.checks.length ? `<div class="tool"><h2>检查与筛查</h2>${checkRows(r.checks)}</div>` : ""}
+    <details class="tool"><summary><b>为什么这样做：原理和机制</b></summary>
+      <p>${esc(r.principle)}</p>
+      <h3>关键机制</h3><ul>${r.mech.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h3>哪些事影响最大</h3>
+      ${DV.meters(window.LEVERS.map(l => ({ label: `${l.icon} ${l.name}`, plain: l.name, value: r.levers[l.id] || null, display: ["", "有影响", "较大", "关键"][r.levers[l.id] || 0], tip: `${l.name}对${r.name}的影响：${["无直接影响", "有影响", "影响较大", "关键"][r.levers[l.id] || 0]}` })), { max: 3, compact: true, noneText: "–" })}
+    </details>
+    ${D.src ? `<p class="meta srcs">对照过的公开页面：${D.src.map(([o, n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(o)}：${esc(n)}</a>`).join("、")}。文字是自己写的，不能代替医生。</p>` : ""}
     ${window.LIB ? `<h2 class="section">知识库 · ${lib.length} 篇</h2>` : ""}
     ${!window.LIB ? "" : lib.length ? `<div class="librows">${lib.slice(0, 24).map(libRow).join("")}</div>${lib.length > 24 ? `<p><a href="#/lib?r=${id}">查看全部 ${lib.length} 篇 →</a></p>` : ""}` : `<p class="meta">知识库里还没有专门讲${esc(r.name)}的条目，本页内容来自公认医学指南。</p>`}
     <div class="pager">${prev ? `<a href="#/r/${prev.id}">← ${esc(prev.name)}</a>` : "<span></span>"}${next ? `<a href="#/r/${next.id}">${esc(next.name)} →</a>` : "<span></span>"}</div>`;
@@ -489,7 +486,7 @@
   /* ---------- 路由 ---------- */
   const ROUTES = {
     "": () => home(),
-    today: (a) => a[0] ? todayView(a[0]) : refView(),
+    today: (a) => todayView(a[0]),
     body: () => bodyView(),
     r: (a) => regionView(a[0])
   };
@@ -497,7 +494,7 @@
     const h = decodeURIComponent(location.hash.slice(2));
     const [path, qs] = h.split("#")[0].split("?");
     const [k, ...rest] = path.split("/");
-    const LT = window.HTLITE; if (LT?.hide.includes(k)) return location.replace("#/today");      // 公开版没有的页面
+    const LT = window.HTLITE; if (k === "today" && !rest[0] || LT?.hide.includes(k)) return location.replace("#/");      // 「今天」页已去掉；公开版没有的页面也回首页
     const fn = ROUTES[k] || (window.HTX && window.HTX.routes[k]);
     const y = window._keepScroll ? scrollY : 0;
     app.innerHTML = fn ? fn(rest, new URLSearchParams(qs || "")) : (window.HT_BOOT?.bad.size ? (window.HT_BOOT.state === "failed" ? `<div class="empty">这个页面的文件没有加载成功：${[...window.HT_BOOT.bad].map(esc).join("、")}。<a href="" onclick="location.reload();return false">重新加载</a></div>` : `<div class="empty">正在重新加载页面文件…</div>`) : `<div class="empty">页面不存在。<a href="#/">回首页</a></div>`);
@@ -508,7 +505,7 @@
     if (window._keepScroll) { scrollTo(0, y); } else if (!location.hash.includes("#", 2)) scrollTo(0, 0);
     window._keepScroll = false;
     const anchor = location.hash.split("#")[2];
-    if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }), 30);
+    if (anchor) setTimeout(() => { const el = document.getElementById(anchor); if (!el) return; if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth" }); }, 30);
   }
   // 同一页内重绘时保持滚动位置
   const _render = render;
